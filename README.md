@@ -18,7 +18,7 @@ providing a containerized `gh` command with your existing GitHub authentication.
 - [Authentication](#authentication)
 - [Security considerations](#security-considerations)
 - [Building](#building)
-  - [Base image](#base-image)
+  - [Base image and `gh` binary](#base-image-and-gh-binary)
   - [Known unfixable CVEs](#known-unfixable-cves)
 - [Testing](#testing)
 - [CI/CD](#cicd)
@@ -179,36 +179,34 @@ The build stages are:
    (exits non-zero for fixable HIGH/CRITICAL CVEs)
 5. **Push** *(only with `--push`)* — multi-platform rebuild and push to Docker Hub
 
-### Base image
+### Base image and `gh` binary
 
-The default base is [`alpine:edge`](https://hub.docker.com/_/alpine). Stable
-[`alpine:3.21`](https://hub.docker.com/_/alpine) ships `github-cli 2.63` and
-`curl 8.14` carrying 2 CRITICAL and 13 HIGH CVEs. Edge ships `github-cli 2.83`
-and `curl 8.19` resolving all OS-level CVEs. Using an edge base image ensures
-all OS patches are applied; transitive dependencies like zlib are upgraded
-automatically when `github-cli` and other packages are installed.
+The runtime image is [`alpine:edge`](https://hub.docker.com/_/alpine), so
+`apk upgrade` picks up OS-level security fixes (curl, git, zlib) as soon as
+Alpine publishes them.
+
+The `gh` binary is not taken from the Alpine `github-cli` package or from
+the upstream release archive. Both lag behind security fixes in the Go
+toolchain and in Go modules that [cli/cli](https://github.com/cli/cli) has
+not yet updated. Instead, a build stage compiles `gh` from source. Three
+Dockerfile build arguments control it:
+
+| Argument | Purpose |
+| --- | --- |
+| `GO_IMAGE` | Go toolchain image (fixes Go standard library CVEs) |
+| `GH_VERSION` | cli/cli release tag to build |
+| `GH_MODULE_OVERRIDES` | Go modules raised above cli/cli's `go.mod` pins |
+
+When a scanner reports a Go module or Go stdlib CVE in `gh`, raise one of
+these arguments. Do not add a suppression. Remove a `GH_MODULE_OVERRIDES`
+entry once cli/cli ships that module version itself.
 
 ### Known unfixable CVEs
 
-Eleven CVEs remain. All are transitive Go module dependencies compiled
-into the `gh` binary by the Alpine package maintainer. They cannot be
-patched at the image level and require the
-[cli/cli](https://github.com/cli/cli) project to update its `go.mod`.
-All are only reachable via `gh attestation` commands.
-
-| Severity | CVE | Package | Fix |
-| --- | --- | --- | --- |
-| CRITICAL | [CVE-2026-33186](https://www.cve.org/CVERecord?id=CVE-2026-33186) | [`google.golang.org/grpc` 1.77.0](https://github.com/grpc/grpc-go) | 1.79.3 |
-| HIGH | [CVE-2025-15558](https://www.cve.org/CVERecord?id=CVE-2025-15558) | [`docker/cli` 29.0.3](https://github.com/docker/cli) | 29.2.0 |
-| HIGH | [CVE-2025-66564](https://www.cve.org/CVERecord?id=CVE-2025-66564) | [`sigstore/timestamp-authority` 1.2.9](https://github.com/sigstore/timestamp-authority) | 2.0.3 |
-| HIGH | [CVE-2026-24051](https://www.cve.org/CVERecord?id=CVE-2026-24051) | [`otel/sdk` 1.38.0](https://github.com/open-telemetry/opentelemetry-go) | 1.40.0 |
-| MEDIUM | [CVE-2026-23992](https://www.cve.org/CVERecord?id=CVE-2026-23992) | [`go-tuf/v2` 2.3.0](https://github.com/theupdateframework/go-tuf) | 2.3.1 |
-| MEDIUM | [CVE-2026-23991](https://www.cve.org/CVERecord?id=CVE-2026-23991) | [`go-tuf/v2` 2.3.0](https://github.com/theupdateframework/go-tuf) | 2.3.1 |
-| MEDIUM | [CVE-2026-24686](https://www.cve.org/CVERecord?id=CVE-2026-24686) | [`go-tuf/v2` 2.3.0](https://github.com/theupdateframework/go-tuf) | 2.4.1 |
-| MEDIUM | [CVE-2026-24117](https://www.cve.org/CVERecord?id=CVE-2026-24117) | [`sigstore/rekor` 1.4.2](https://github.com/sigstore/rekor) | 1.5.0 |
-| MEDIUM | [CVE-2026-23831](https://www.cve.org/CVERecord?id=CVE-2026-23831) | [`sigstore/rekor` 1.4.2](https://github.com/sigstore/rekor) | 1.5.0 |
-| MEDIUM | [CVE-2026-24137](https://www.cve.org/CVERecord?id=CVE-2026-24137) | [`sigstore/sigstore` 1.9.6](https://github.com/sigstore/sigstore) | 1.10.4 |
-| UNSPECIFIED | [GHSA-mqqf-5wvp-8fh8](https://github.com/advisories/GHSA-mqqf-5wvp-8fh8) | [`go-chi/chi/v5` 5.2.3](https://github.com/go-chi/chi) | 5.2.4 |
+Three HIGH CVEs remain: CVE-2026-38753, CVE-2026-38754, and CVE-2026-38755
+in `busybox` / `busybox-binsh` / `ssl_client` 1.38.0-r8, an Alpine edge
+base package. Alpine has not published a fixed version. See
+[SECURITY.md](SECURITY.md) and `.grype.yaml` for details.
 
 ## Testing
 

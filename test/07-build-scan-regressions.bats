@@ -8,6 +8,7 @@ setup() {
     REPO_ROOT="$(cd "${BATS_TEST_DIRNAME}/.." && pwd)"
     BUILD_SCRIPT="${REPO_ROOT}/build"
     GRYPE_CONFIG="${REPO_ROOT}/.grype.yaml"
+    DOCKERFILE="${REPO_ROOT}/Dockerfile"
 }
 
 @test "build _timed ignores watcher wait exit under set -e" {
@@ -47,17 +48,35 @@ setup() {
     [ "$status" -eq 0 ]
 }
 
-@test ".grype.yaml tracks grpc CVE from latest scan fix" {
-    run grep -F 'CVE-2026-33186' "${GRYPE_CONFIG}"
+@test "Dockerfile builds gh from source with current Go and module fixes" {
+    run grep -E '^ARG GO_IMAGE=golang:1\.27\.4-alpine$' "${DOCKERFILE}"
+    [ "$status" -eq 0 ]
+
+    run grep -E '^ARG GH_VERSION=2\.104\.0$' "${DOCKERFILE}"
+    [ "$status" -eq 0 ]
+
+    run grep -F 'golang.org/x/net@v0.62.0' "${DOCKERFILE}"
+    [ "$status" -eq 0 ]
+
+    run grep -F 'golang.org/x/crypto@v0.59.0' "${DOCKERFILE}"
+    [ "$status" -eq 0 ]
+
+    run grep -F 'COPY --from=gh-build /out/gh /usr/local/bin/gh' "${DOCKERFILE}"
     [ "$status" -eq 0 ]
 }
 
-@test ".grype.yaml tracks the x/net and Go stdlib HTTP/2 CVE cluster" {
-    run grep -F 'GO-2026-6612' "${GRYPE_CONFIG}"
-    [ "$status" -eq 0 ]
+@test "Dockerfile does not install the lagging Alpine github-cli package" {
+    local packages
+    packages=$(sed -n '/apk add/,/adduser/p' "${DOCKERFILE}")
+    echo "${packages}"
+    [[ "${packages}" == *"git"* ]]
+    [[ "${packages}" != *"github-cli &&"* ]]
+    [[ "${packages}" != *"github-cli \\"* ]]
+}
 
-    run grep -F 'golang.org/x/net' "${GRYPE_CONFIG}"
-    [ "$status" -eq 0 ]
+@test ".grype.yaml suppresses no Go module advisories" {
+    run grep -F 'type: go-module' "${GRYPE_CONFIG}"
+    [ "$status" -ne 0 ]
 }
 
 @test ".grype.yaml tracks the busybox 1.38.0-r8 CVEs" {

@@ -15,6 +15,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- `Dockerfile`: build `gh` 2.104.0 from source in a new `gh-build` stage
+  (`golang:1.27.4-alpine`) instead of installing the Alpine `github-cli`
+  package (2.103.3-r0). Raise `golang.org/x/net` to v0.62.0 and
+  `golang.org/x/crypto` to v0.59.0 above cli/cli's `go.mod` pins via
+  `GH_MODULE_OVERRIDES`. Fixes GO-2026-6860 (High) and GO-2026-6866
+  (Medium) in `golang.org/x/net`, GHSA-q7gw-24fr-5p69 (Medium) in
+  `go.opentelemetry.io/otel/trace` (v1.47.0 in gh 2.104.0), GO-2026-6859 in
+  Go stdlib (go1.27.4), and GO-2026-5932 in `golang.org/x/crypto`.
+- `.grype.yaml`: remove every Go module/stdlib suppression, plus the stale
+  `python` CVE-2026-6100 and `busybox` 1.37 CVE-2025-60876 entries; none
+  match the rebuilt image. Only the `busybox` 1.38.0-r8 HIGH entries
+  (CVE-2026-38753/38754/38755, no Alpine fix as of 2026-11-15) remain.
+- `SECURITY.md`, `README.md`: document the source build and the reduced
+  list of known unfixable CVEs.
+- `test/07-build-scan-regressions.bats`: assert the source build, the
+  pinned Go/gh/module versions, and that no Go module advisories are
+  suppressed.
+
 ## [1.1.4] - 2026-10-30
 
 ### Security
