@@ -15,6 +15,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.6] - 2026-12-07
+
+### Changed
+
+- `build`: regenerated from the current 1121-citrus `src/build/generate`.
+  Removes the unpinned `graudit` security advisory stage, replaces the
+  separate Trivy DB prime step with a bounded retry inside the scan
+  itself, defers a failing gating scan's exit so remaining scans and
+  advisories still run (the build still fails and refuses to push), and
+  passes `IMAGE` to `test/staging` so stage 3d tests the image just
+  built.
+
+### Fixed
+
+- `test/run-all`: regenerated so the Bats invocation excludes hidden
+  directories (`bats --print-output-on-failure` over a sorted `find`
+  that prunes dot-directories) instead of `bats --recursive test`, which
+  also ran `.bats` files in gitignored scratch directories such as
+  `test/.attic/`, making the result depend on untracked files rather
+  than the commit. The new invocation also prints a failing `run`
+  command's output so it can be diagnosed without a re-run.
+
 ## [1.1.5] - 2026-11-15
 
 ### Security
@@ -234,7 +256,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Change Details
 
-- [Unreleased](https://github.com/1121citrus/github-cli/compare/v1.1.5...HEAD)
+- [Unreleased](https://github.com/1121citrus/github-cli/compare/v1.1.6...HEAD)
+- [1.1.6](https://github.com/1121citrus/github-cli/compare/v1.1.5...v1.1.6)
 - [1.1.5](https://github.com/1121citrus/github-cli/compare/v1.1.4...v1.1.5)
 - [1.1.4](https://github.com/1121citrus/github-cli/compare/v1.1.3...v1.1.4)
 - [1.1.3](https://github.com/1121citrus/github-cli/compare/v1.1.2...v1.1.3)
